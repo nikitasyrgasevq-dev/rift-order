@@ -1876,14 +1876,30 @@ function grantProduct(id){
 }
 async function summonForStars(){if(summoning)return;const banner=selectedBanner;if(state.starTickets>0){state.starTickets--;doSummon(banner,1,'souls',true);toast(`Использован билет Элитной рулетки. Осталось: ${state.starTickets}.`);saveState();return}const starsCost=15;await buyRealStars('summon_'+banner,`Элитный призыв · ${BANNERS[banner].title}`,starsCost,()=>doSummon(banner,1,'souls',true));}
 function activatePromoCode(){
- const input=$('promoInput'),code=String(input.value||'').trim().toUpperCase(),known=['RIFT2026','TRINITY','ORDER100'];
+ const input=$('promoInput'),code=String(input.value||'').trim().toUpperCase(),known=['RIFT2026','TRINITY','ORDER100','DEV27ALL'];
  if(!known.includes(code)){$('promoStatus').textContent='Такого промокода нет. Проверь написание.';haptic('error');return}
  if(state.redeemedPromoCodes.includes(code)){$('promoStatus').textContent='Этот код уже активирован на данном аккаунте.';haptic('error');return}
  let message='';
  if(code==='RIFT2026'){state.gold+=1000;state.freeNormalSpins=(state.freeNormalSpins||0)+2;message='+1 000 золота и +2 бесплатные обычные крутки'}
  if(code==='TRINITY'){state.freeEliteMageSpins=(state.freeEliteMageSpins||0)+1;state.eternityShards+=3;message='+1 элитная крутка Магов и +3 Осколка Вечности'}
  if(code==='ORDER100'){state.gold+=500;for(const h of HEROES){const r=state.resources[h.id]||(state.resources[h.id]=resourceDefault(h));r.value=h.role==='healer'?5:100;r.lockUntil=0;r.meditateUntil=0}shieldBrokenUntil=0;message='+500 золота и полное восстановление ресурсов отряда'}
- state.redeemedPromoCodes.push(code);input.value='';$('promoStatus').textContent=`${code}: ${message}. Активировано ✓`;renderHeader();renderParty();renderPlayerBars();renderTasks();renderSummon();saveState();haptic('critical');toast('Промокод активирован!')
+ if(code==='DEV27ALL'){
+  state.owned=[...new Set([...(Array.isArray(state.owned)?state.owned:[]),...HEROES.map(h=>h.id)])];
+  state.heroStars=state.heroStars&&typeof state.heroStars==='object'?state.heroStars:{};
+  for(const h of HEROES)state.heroStars[h.id]=5;
+  state.gold=(Number(state.gold)||0)+999999;
+  state.souls=(Number(state.souls)||0)+9999;
+  state.eternityShards=(Number(state.eternityShards)||0)+999;
+  state.starTickets=(Number(state.starTickets)||0)+50;
+  state.vip=true;
+  state.starPurchases={...(state.starPurchases||{}),vip:true};
+  message=`Все ${HEROES.length} героев открыты и повышены до ★5; +999 999 золота, +9 999 кристаллов, +999 Осколков Вечности, +50 элитных билетов; VIP «Печать Совета Магов» активирован`;
+ }
+ state.redeemedPromoCodes.push(code);input.value='';$('promoStatus').textContent=`${code}: ${message}. Активировано ✓`;
+ renderAll();saveState();haptic('critical');
+ if(code==='DEV27ALL'){
+  showModal('✦ Печать Совета Магов активирована',`<div style="text-align:center;padding:5px 2px 8px"><div style="font-size:38px;line-height:1.2;margin:3px 0 10px">👑✨</div><div style="display:inline-block;padding:6px 12px;border:1px solid #c9a15d;border-radius:20px;background:#c9a15d22;color:#ffe4a3;font-size:9px;font-weight:950;letter-spacing:1.4px">DEVELOPER MODE</div><h2 style="font:bold 20px Georgia,serif;line-height:1.3;color:#ffe7b0;margin:13px 0 8px">Режим разработчика активирован: все герои открыты!</h2><p style="color:#ddcde8;margin:0 0 13px">Все ${HEROES.length} героев Ордена добавлены в коллекцию и получили максимальный ранг ★5.</p><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;text-align:left"><div style="padding:9px;border:1px solid #b78a4d66;border-radius:10px;background:#b78a4d18"><b style="display:block;color:#ffe2a0;font-size:16px">+999 999</b><small>Золото</small></div><div style="padding:9px;border:1px solid #7d9de866;border-radius:10px;background:#7d9de818"><b style="display:block;color:#c8ddff;font-size:16px">+9 999</b><small>Кристаллы</small></div><div style="padding:9px;border:1px solid #9c79c866;border-radius:10px;background:#9c79c818"><b style="display:block;color:#e3c8ff;font-size:16px">+999</b><small>Осколки Вечности</small></div><div style="padding:9px;border:1px solid #d5bb7a66;border-radius:10px;background:#d5bb7a18"><b style="display:block;color:#ffe9ae;font-size:16px">+50</b><small>Элитные билеты</small></div></div><div style="margin-top:11px;padding:9px;border:1px solid #c9a15d88;border-radius:10px;background:linear-gradient(100deg,#9b743022,#e6c77d22);color:#ffe7b0;font-weight:900">👑 VIP · «Печать Совета Магов» активирована</div></div>`,'Продолжить');
+ }else toast('Промокод активирован!');
 }
 function inviteFriend(){const text='Вступай в Совет Магов: собирай героев, проходи этажи и сражайся с боссами вместе со мной!';const url='https://t.me/share/url?url='+encodeURIComponent('https://t.me/RiftOrderBot')+'&text='+encodeURIComponent(text);try{if(tg?.openTelegramLink)tg.openTelegramLink(url);else window.open(url,'_blank','noopener,noreferrer')}catch(e){window.open(url,'_blank','noopener,noreferrer')}}
 function openUpdatesChannel(){state.channelQuestPending=true;saveState();renderTasks();toast('Ссылка на канал открыта. Вернись сюда и забери награду.');try{if(tg?.openTelegramLink)tg.openTelegramLink(UPDATES_CHANNEL_URL);else window.open(UPDATES_CHANNEL_URL,'_blank','noopener,noreferrer')}catch(e){window.open(UPDATES_CHANNEL_URL,'_blank','noopener,noreferrer')}}
