@@ -1124,7 +1124,7 @@ body.ro-menu-overlay-open{overflow:hidden!important;touch-action:pan-y}
   <label class="settings-row"><span><b>Лёгкая графика / экономия заряда</b><small>Отключает частицы, снаряды и тряску</small></span><input type="checkbox" id="settingLowGraphics"></label>
   <label class="settings-row"><span><b>Компактные числа урона</b><small>Например, 1.2K и 3.5M</small></span><input type="checkbox" id="settingCompactNumbers"></label>
   <div class="settings-identity"><div><b>Игрок Telegram</b><small>ID и имя из Telegram.WebApp.initDataUnsafe.user</small></div><strong id="settingsPlayerName">Гость</strong><span id="settingsPlayerId">ID: недоступен</span></div>
-  <div class="settings-test"><div><b>Проверка наград сезона</b><small>Тест выдаёт выбранного эксклюзивного героя в это сохранение.</small></div><select id="settingTestPlace"><option value="1">🥇 Тест: 1 место · Аурелион</option><option value="2">🥈 Тест: 2 место · Солярис</option><option value="3">🥉 Тест: 3 место · Вейн</option></select><button class="btn gold full" id="testSeasonButton">Тестовый итог сезона</button></div>
+  <div class="settings-test" id="seasonDeveloperTest"><div><b>Проверка наград сезона</b><small>Тест выдаёт выбранного эксклюзивного героя в это сохранение.</small></div><select id="settingTestPlace"><option value="1">🥇 Тест: 1 место · Аурелион</option><option value="2">🥈 Тест: 2 место · Солярис</option><option value="3">🥉 Тест: 3 место · Вейн</option></select><button class="btn gold full" id="testSeasonButton">Тестовый итог сезона</button></div>
   <p class="settings-footnote">Все параметры и результаты сохраняются локально. Telegram ID отображается только из данных, предоставленных Telegram текущему WebApp.</p>
 </section></div>
 
@@ -1135,7 +1135,7 @@ body.ro-menu-overlay-open{overflow:hidden!important;touch-action:pan-y}
 // Задайте HTTPS URL backend-обработчика, который создаёт Telegram Stars invoice.
 const PAYMENT_API_URL = "https://0zbftwhtb2.apps.bot-hosting.cloud";
 const SAVE_KEY='magesCouncilTapArena_v1', $=id=>document.getElementById(id), clamp=(n,a,b)=>Math.max(a,Math.min(b,n)), fmt=n=>{const v=Math.floor(Number(n)||0);if(state?.settings?.compactNumbers){const a=Math.abs(v);if(a>=1e9)return (v/1e9).toFixed(1).replace(/\.0$/,'')+'B';if(a>=1e6)return (v/1e6).toFixed(1).replace(/\.0$/,'')+'M';if(a>=1e3)return (v/1e3).toFixed(1).replace(/\.0$/,'')+'K'}return v.toLocaleString('ru-RU')}, now=()=>Date.now(), dateKey=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`,yesterdayKey=()=>{const d=new Date();d.setDate(d.getDate()-1);return dateKey(d)};
-const tg=window.Telegram?.WebApp||null;/* Замените на фактическую ссылку канала обновлений проекта. */const UPDATES_CHANNEL_URL='https://t.me/RiftOrderUpdates';try{tg?.ready();tg?.expand();tg?.setHeaderColor('#090d25');tg?.setBackgroundColor('#090d25')}catch(e){}
+const tg=window.Telegram?.WebApp||null;const DEVELOPER_TELEGRAM_ID='7652685991';function isDeveloperAccount(){const id=tg?.initDataUnsafe?.user?.id;return id!==null&&id!==undefined&&String(id)===DEVELOPER_TELEGRAM_ID;}/* Замените на фактическую ссылку канала обновлений проекта. */const UPDATES_CHANNEL_URL='https://t.me/RiftOrderUpdates';try{tg?.ready();tg?.expand();tg?.setHeaderColor('#090d25');tg?.setBackgroundColor('#090d25')}catch(e){}
 const PAYMENTS={invoiceEndpoint:'',verificationEndpoint:'',demoMode:true};
 const HEROES=[
 {id:'kai',name:'Странник Кай',title:'Клинок Серебряного пути',role:'swordsman',rarity:'Обычный',dps:15,attack:1.2,hp:195,armor:0,color:'#8ec9ef',robe:'#294f79',gem:'#dff7ff',weapon:'sword',desc:'Стартовый мечник. Надёжный физический урон и быстрые выпады.'},
@@ -1876,7 +1876,9 @@ function grantProduct(id){
 }
 async function summonForStars(){if(summoning)return;const banner=selectedBanner;if(state.starTickets>0){state.starTickets--;doSummon(banner,1,'souls',true);toast(`Использован билет Элитной рулетки. Осталось: ${state.starTickets}.`);saveState();return}const starsCost=15;await buyRealStars('summon_'+banner,`Элитный призыв · ${BANNERS[banner].title}`,starsCost,()=>doSummon(banner,1,'souls',true));}
 function activatePromoCode(){
- const input=$('promoInput'),code=String(input.value||'').trim().toUpperCase(),known=['RIFT2026','TRINITY','ORDER100','DEV27ALL'];
+ const input=$('promoInput'),code=String(input.value||'').trim().toUpperCase(),known=['RIFT2026','TRINITY','ORDER100'];
+ if(isDeveloperAccount())known.push('DEV27ALL');
+ if(code==='DEV27ALL'&&!isDeveloperAccount()){$('promoStatus').textContent='Такого промокода нет. Проверь написание.';haptic('error');return}
  if(!known.includes(code)){$('promoStatus').textContent='Такого промокода нет. Проверь написание.';haptic('error');return}
  if(state.redeemedPromoCodes.includes(code)){$('promoStatus').textContent='Этот код уже активирован на данном аккаунте.';haptic('error');return}
  let message='';
@@ -1971,12 +1973,14 @@ function renderLeaderboard(){
  const rewardGrid=$('rankRewardsGrid');if(rewardGrid)rewardGrid.innerHTML=Object.entries(EXCLUSIVE_AWARDS).map(([p,r])=>{const h=byId(r.id);return `<article class="rank-reward-card" style="--reward-border:${r.color};--reward-glow:${r.color}2b"><div class="rank-reward-art">${heroSvg(h,true)}</div><div><small>${r.medal} ${r.place} · ${r.rarity}</small><h4>${r.name}</h4><p>${r.bonus}</p></div></article>`}).join('');
 }
 function grantExclusiveHero(place,source='season'){
+ if(source==='test'&&!isDeveloperAccount())return null;
  const reward=EXCLUSIVE_AWARDS[Number(place)];if(!reward)return null;const hero=byId(reward.id);let message='';
  if(!state.owned.includes(hero.id)){state.owned.push(hero.id);state.heroStars[hero.id]=1;state.resources[hero.id]=resourceDefault(hero);message=`Получен эксклюзивный герой: ${hero.name}!`;}
  else {const stars=clamp(Number(state.heroStars[hero.id]||1),1,5);if(stars<5){state.heroStars[hero.id]=stars+1;message=`Дубликат ${hero.name}: звёзды повышены до ★${stars+1}.`;}else{const compensation=5000;state.gold+=compensation;message=`${hero.name} уже достиг ★5. Компенсация: +${fmt(compensation)} золота.`;}}
  state.ranked.lastPlace=Number(place);state.ranked.lastRewardSource=source;renderAll();saveState();return {hero,message,reward};
 }
 function finishLeaderboardSeason(testPlace=null){
+ if(testPlace!==null&&!isDeveloperAccount()){toast('Инструменты разработчика недоступны для этого аккаунта.');return}
  if(testPlace!==null){const result=grantExclusiveHero(Number(testPlace),'test');state.ranked.testRuns=(Number(state.ranked.testRuns)||0)+1;state.ranked.lastTestPlace=Number(testPlace);saveState();showModal('Тестовый итог сезона',`${EXCLUSIVE_AWARDS[testPlace].medal} Симуляция завершения сезона: <b>${testPlace} место</b>.<br><br>${result?.message||'Награда обработана.'}<br><br>Тест не меняет таймер активного сезона.`,'Отлично');renderLeaderboard();return;}
  const seasonId=state.ranked.seasonId;
  if(state.ranked.lastAwardedSeasonId!==seasonId){const place=currentPlayerRank();state.ranked.lastPlace=place;state.ranked.lastAwardedSeasonId=seasonId;if(place<=3){const res=grantExclusiveHero(place,'season');showModal('Сезон завершён!',`${EXCLUSIVE_AWARDS[place].medal} Ты занял <b>${place} место</b>!<br><br>${res?.message||''}`,'Забрать награду');}else{showModal('Сезон завершён',`Твоё итоговое место: <b>#${place}</b> из ${LEADER_RIVALS.length+1}. В этот раз пьедестал остался впереди — новый сезон уже открыт.`,'Продолжить');}}
@@ -2055,7 +2059,7 @@ applyDamage=function(amount,crit=false,kind='tap'){const empowered=kind==='skill
 /* Settings and tournament listeners are added after the original game listeners. */
 $('settingsButton').addEventListener('click',openSettings);$('settingsClose').addEventListener('click',closeSettings);$('settingsOverlay').addEventListener('click',e=>{if(e.target===$('settingsOverlay'))closeSettings();});
 $('settingSound').addEventListener('change',e=>updateSetting('soundEnabled',e.target.checked));$('settingHaptics').addEventListener('change',e=>updateSetting('haptics',e.target.checked));$('settingLowGraphics').addEventListener('change',e=>updateSetting('lowGraphics',e.target.checked));$('settingCompactNumbers').addEventListener('change',e=>updateSetting('compactNumbers',e.target.checked));
-$('testSeasonButton').addEventListener('click',()=>{const place=Number($('settingTestPlace').value);closeSettings();finishLeaderboardSeason(place);});
+const seasonTestButton=$('testSeasonButton');if(seasonTestButton)seasonTestButton.addEventListener('click',()=>{if(!isDeveloperAccount()){toast('Инструменты разработчика недоступны для этого аккаунта.');return}const place=Number($('settingTestPlace').value);closeSettings();finishLeaderboardSeason(place);});
 document.querySelectorAll('[data-start-match]').forEach(btn=>btn.addEventListener('click',()=>startMatch(btn.dataset.startMatch)));
 $('matchActionButton').addEventListener('click',matchAction);$('matchShieldButton').addEventListener('click',matchShield);
 
@@ -4414,6 +4418,7 @@ fbEnsureSeason=async function(...args){
 };
 
 function rmeGrantHero(id,source='season'){
+ if(source==='developer-test'&&!isDeveloperAccount())return null;
  const h=byId(id);if(!h?.exclusiveOnly)return null;
  let message='';
  if(!has(id)){state.owned.push(id);state.heroStars[id]=1;state.resources[id]=resourceDefault(h);message=`Получен эксклюзивный герой ${h.name}!`}
@@ -4488,9 +4493,15 @@ renderRoster=function(){
 
 // Exclusive-source cards are informative only; standard banner controls remain unchanged.
 function rmeEnsureRankSettingsTest(){
- const box=document.querySelector('#settingsOverlay .settings-test');if(!box||$('rmeTestManaEater'))return;
+ const seasonBox=$('seasonDeveloperTest');
+ if(!isDeveloperAccount()){
+  seasonBox?.remove();$('rmeManaTestBox')?.remove();
+  return;
+ }
+ const box=seasonBox||document.querySelector('#settingsOverlay .settings-test');if(!box||$('rmeTestManaEater'))return;
  box.insertAdjacentHTML('afterend',`<div class="settings-test rme-test-box" id="rmeManaTestBox"><div><b>Эксклюзивный класс · Пожиратель Магии</b><small>Тестовая награда выдаёт Кайна и Серу и ставит Кайна в боевой слот Мага, чтобы проверить класс на арене.</small></div><button class="btn gold full" type="button" id="rmeTestManaEater">Тест: награда Топ-1 Пожирателей Магии</button></div>`);
  $('rmeTestManaEater').addEventListener('click',()=>{
+  if(!isDeveloperAccount()){rmeEnsureRankSettingsTest();toast('Инструменты разработчика недоступны для этого аккаунта.');return}
   rmeGrantHero('kain','developer-test');rmeGrantHero('sera','developer-test');
   state.team[3]='kain';state.leader='kain';state.resources.kain=resourceDefault(byId('kain'));
   ensureResources();renderAll();saveState();closeSettings();setTab('arena');toast('Тест активирован: Кайн в боевом строю, Сера доступна в коллекции.');
